@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="睡眠記録" />
+  <title>睡眠時間・眠気トラッカー</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 16px 48px;
+    }
+    @media (min-width: 640px) {
+      .container { padding: 28px 24px 56px; }
+    }
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    @media (min-width: 760px) {
+      .header {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border-radius: 10px;
+      background: #4f46e5; color: #ffffff; flex-shrink: 0;
+    }
+    .brand-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .sync-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 600;
+      background: #f1f5f9; color: #475569; cursor: pointer; border: none; font-family: inherit;
+    }
+    .sync-badge.synced { background: #ecfdf5; color: #047857; }
+    .sync-badge.syncing { background: #eef2ff; color: #4338ca; }
+    .sync-badge.error { background: #fff1f2; color: #be123c; }
+    .goal-subtitle { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+    .goal-subtitle strong { color: #334155; font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 12px; font-size: 13px; font-weight: 500; font-family: inherit;
+      border-radius: 9px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155;
+      cursor: pointer; transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: #4f46e5; border-color: #4f46e5; color: #ffffff;
+      font-weight: 600; padding: 10px 16px; border-radius: 10px;
+    }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-dark {
+      background: #0f172a; border-color: #0f172a; color: #ffffff;
+      font-weight: 600; padding: 10px 16px; border-radius: 10px;
+    }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-danger {
+      border-color: #fecdd3; color: #e11d48; background: #ffffff;
+      font-size: 12px; padding: 6px 12px;
+    }
+    .btn-danger:hover { background: #fff1f2; }
+    .btn-danger-solid {
+      background: #e11d48; border-color: #e11d48; color: #ffffff; font-weight: 600;
+    }
+    .btn-danger-solid:hover { background: #be123c; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 20px; }
+    @media (min-width: 820px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+    @media (min-width: 820px) { .grid-4 { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+    .card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-mt { margin-top: 20px; }
+    .card-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 12px; margin-bottom: 16px;
+    }
+    .card-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .icon-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    }
+    .icon-amber { background: #fef3c7; color: #d97706; }
+    .icon-indigo { background: #e0e7ff; color: #4f46e5; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 600; }
+    .card-desc { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+    .pill {
+      display: inline-flex; align-items: center; padding: 4px 10px;
+      border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .pill-indigo { background: #eef2ff; color: #4338ca; }
+    .pill-slate { background: #f1f5f9; color: #475569; }
+    .pill-emerald { background: #ecfdf5; color: #047857; }
+    .pill-amber { background: #fffbeb; color: #b45309; }
+    .pill-rose { background: #fff1f2; color: #be123c; }
+
+    .form-stack { display: flex; flex-direction: column; gap: 14px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .label { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .input, .select, .textarea {
+      width: 100%; padding: 9px 12px; font-size: 14px; font-family: inherit;
+      color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px;
+      outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+    .select-sm { width: auto; padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; resize: vertical; }
+    .form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }
+    .form-footer-end { display: flex; justify-content: flex-end; padding-top: 2px; }
+    .hint { font-size: 12px; font-weight: 500; color: #64748b; margin: 0; }
+    .hint-ok { color: #059669; }
+    .hint-warn { color: #d97706; }
+
+    .sleepiness-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .sleepiness-option {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; padding: 10px 6px; border-radius: 12px; border: 1px solid #e2e8f0;
+      background: #f8fafc; color: #334155; font-size: 12px; font-weight: 500;
+      font-family: inherit; cursor: pointer; transition: all 0.15s;
+    }
+    .sleepiness-option:hover { background: #f1f5f9; }
+    .sleepiness-option.sel-none { background: #d1fae5; border-color: #10b981; color: #065f46; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25); }
+    .sleepiness-option.sel-mild { background: #fef3c7; border-color: #f59e0b; color: #92400e; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25); }
+    .sleepiness-option.sel-strong { background: #ffe4e6; border-color: #f43f5e; color: #9f1239; box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.25); }
+
+    .kpi-label { margin: 0; font-size: 12px; font-weight: 500; color: #64748b; }
+    .kpi-value { margin: 6px 0 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+    .kpi-indigo { color: #4f46e5; }
+    .kpi-emerald { color: #059669; }
+    .kpi-sub { margin: 4px 0 0; font-size: 12px; color: #64748b; }
+
+    .range-tabs { display: inline-flex; gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
+    .range-btn {
+      padding: 5px 11px; border: none; border-radius: 7px; background: transparent;
+      color: #475569; font-size: 12px; font-weight: 500; font-family: inherit; cursor: pointer;
+    }
+    .range-btn.active { background: #0f172a; color: #ffffff; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 12px; color: #475569; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+    .chart-box { position: relative; width: 100%; height: 260px; }
+    .chart-tooltip {
+      position: absolute; pointer-events: none; background: rgba(15, 23, 42, 0.94);
+      color: #ffffff; padding: 6px 10px; border-radius: 8px; font-size: 12px;
+      white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: none; z-index: 10;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      padding: 10px 12px; font-size: 12px; font-weight: 600; color: #64748b;
+      border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+    }
+    td { padding: 11px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    tr:hover td { background: #f8fafc; }
+    .link-btn {
+      background: none; border: none; padding: 0; font-family: inherit;
+      font-size: 13px; font-weight: 600; color: #4f46e5; cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .del-btn {
+      background: none; border: none; padding: 0; margin-left: 10px; font-family: inherit;
+      font-size: 12px; color: #e11d48; cursor: pointer;
+    }
+    .del-btn:hover { text-decoration: underline; }
+    .empty-state { padding: 40px 16px; text-align: center; color: #64748b; }
+    .empty-state p { margin: 0; }
+    .empty-state .sub { margin-top: 6px; font-size: 12px; color: #94a3b8; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 40; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #ffffff; border-radius: 16px; max-width: 480px; width: 100%;
+      padding: 22px; box-shadow: 0 20px 35px rgba(15, 23, 42, 0.2);
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .close-x { background: none; border: none; font-size: 22px; line-height: 1; color: #94a3b8; cursor: pointer; }
+    .close-x:hover { color: #334155; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 50; display: none; align-items: center;
+      padding: 11px 16px; border-radius: 12px; background: #0f172a; color: #ffffff;
+      font-size: 13px; font-weight: 500; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+    .toast.show { display: flex; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          </span>
+          <h1 class="brand-title">睡眠時間・眠気トラッカー</h1>
+          <button id="syncStatusBtn" type="button" class="sync-badge" title="GAS連携設定を開く">ローカルのみ</button>
+        </div>
+        <p class="goal-subtitle">
+          目標：<strong id="headerGoalText">23:30 就寝 〜 06:30 起床（7時間00分）</strong>
+        </p>
+      </div>
+
+      <div class="toolbar">
+        <button id="openGasModalBtn" type="button" class="btn">GAS連携</button>
+        <button id="openGoalModalBtn" type="button" class="btn">目標設定</button>
+        <button id="exportCsvBtn" type="button" class="btn">CSV出力</button>
+        <button id="openBackupModalBtn" type="button" class="btn">JSON保存/復元</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast"><span id="toastMessage">保存しました</span></div>
+
+    <section class="grid-2">
+      <!-- Morning Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="icon-badge icon-amber" aria-hidden="true">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            </span>
+            <div>
+              <h2 class="card-title">朝の記録（昨夜の睡眠）</h2>
+              <p class="card-desc">昨夜の就寝時刻と今朝の起床時刻を記録</p>
+            </div>
+          </div>
+          <span id="morningPreviewDuration" class="pill pill-indigo">7時間00分</span>
+        </div>
+
+        <form id="morningForm" class="form-stack">
+          <div>
+            <label for="morningDate" class="label">日付（起床日）</label>
+            <input id="morningDate" type="date" required class="input" />
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label for="bedtimeInput" class="label">昨夜の就寝時刻</label>
+              <input id="bedtimeInput" type="time" required value="23:30" class="input" />
+            </div>
+            <div>
+              <label for="wakeTimeInput" class="label">今朝の起床時刻</label>
+              <input id="wakeTimeInput" type="time" required value="06:30" class="input" />
+            </div>
+          </div>
+          <div class="form-footer">
+            <p id="morningStatusHint" class="hint hint-ok">目標達成 (+0分)</p>
+            <button type="submit" class="btn btn-primary">朝の記録を保存</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Evening Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="icon-badge icon-indigo" aria-hidden="true">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+            </span>
+            <div>
+              <h2 class="card-title">一日の終わりの記録（日中の眠気）</h2>
+              <p class="card-desc">日中の眠気の有無と気づきを記録</p>
+            </div>
+          </div>
+          <span id="eveningRecordBadge" class="pill pill-slate">未記録</span>
+        </div>
+
+        <form id="eveningForm" class="form-stack">
+          <div>
+            <label for="eveningDate" class="label">対象日</label>
+            <input id="eveningDate" type="date" required class="input" />
+          </div>
+          <div>
+            <span class="label">日中の眠気はありましたか？</span>
+            <div class="sleepiness-grid">
+              <button type="button" data-level="none" class="sleepiness-option">
+                <span style="font-size:17px;">☀️</span>
+                <span>なし</span>
+              </button>
+              <button type="button" data-level="mild" class="sleepiness-option">
+                <span style="font-size:17px;">🌤️</span>
+                <span>少しあり</span>
+              </button>
+              <button type="button" data-level="strong" class="sleepiness-option">
+                <span style="font-size:17px;">😴</span>
+                <span>強い眠気</span>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="memoInput" class="label">メモ（任意）</label>
+            <input id="memoInput" type="text" placeholder="例：昼食後に少し眠気、塾の送迎で就寝が遅くなった など" class="input" />
+          </div>
+          <div class="form-footer-end">
+            <button type="submit" class="btn btn-dark">眠気を保存</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Summary KPIs -->
+    <section class="grid-4">
+      <div class="card">
+        <p class="kpi-label">平均睡眠時間</p>
+        <p id="kpiAvgSleep" class="kpi-value">--</p>
+        <p id="kpiAvgDiff" class="kpi-sub">記録を追加すると計算されます</p>
+      </div>
+      <div class="card">
+        <p class="kpi-label">目標時間 達成率</p>
+        <p id="kpiGoalRate" class="kpi-value kpi-indigo">--</p>
+        <p id="kpiGoalCount" class="kpi-sub">目標以上の睡眠がとれた割合</p>
+      </div>
+      <div class="card">
+        <p class="kpi-label">日中スッキリ率</p>
+        <p id="kpiAlertRate" class="kpi-value kpi-emerald">--</p>
+        <p id="kpiAlertCount" class="kpi-sub">「眠気なし」と記録した割合</p>
+      </div>
+      <div class="card">
+        <p class="kpi-label">記録日数</p>
+        <p id="kpiTotalDays" class="kpi-value">0日</p>
+        <p id="kpiBedtimeRate" class="kpi-sub">目標就寝時刻以内の割合: --</p>
+      </div>
+    </section>
+
+    <!-- Chart Section -->
+    <section class="card card-mt">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">睡眠時間と日中の眠気の推移</h2>
+          <p class="card-desc">棒の色が日中の眠気を表します（点線が目標睡眠時間）</p>
+        </div>
+        <div class="range-tabs">
+          <button type="button" data-range="7" class="range-btn active">7日</button>
+          <button type="button" data-range="14" class="range-btn">14日</button>
+          <button type="button" data-range="30" class="range-btn">30日</button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="legend-item"><span class="dot" style="background:#10b981;"></span>眠気なし</span>
+        <span class="legend-item"><span class="dot" style="background:#fbbf24;"></span>少しあり</span>
+        <span class="legend-item"><span class="dot" style="background:#f43f5e;"></span>強い眠気</span>
+        <span class="legend-item"><span class="dot" style="background:#cbd5e1;"></span>眠気未記録</span>
+      </div>
+
+      <div class="chart-box" id="chartContainer">
+        <svg id="sleepSvgChart" width="100%" height="100%" style="display:block; overflow:visible;"></svg>
+        <div id="chartTooltip" class="chart-tooltip"></div>
+      </div>
+    </section>
+
+    <!-- History Table -->
+    <section class="card card-mt">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">記録履歴</h2>
+          <p class="card-desc">日付をクリックすると上のフォームに読み込んで編集できます</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select id="filterSleepiness" class="select select-sm">
+            <option value="all">すべて表示</option>
+            <option value="none">眠気なしのみ</option>
+            <option value="mild">少しありのみ</option>
+            <option value="strong">強い眠気のみ</option>
+            <option value="unrecorded">眠気未記録のみ</option>
+          </select>
+          <button id="clearAllBtn" type="button" class="btn btn-danger">全削除</button>
+        </div>
+      </div>
+
+      <div id="emptyState" class="empty-state">
+        <p style="font-size:14px; font-weight:600; color:#475569;">まだ睡眠記録がありません</p>
+        <p class="sub">上の「朝の記録」から昨夜の就寝・起床時刻を入力してください。</p>
+      </div>
+
+      <div id="historyTableWrapper" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>日付</th>
+              <th>就寝 → 起床</th>
+              <th>睡眠時間</th>
+              <th>日中の眠気</th>
+              <th>メモ</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- GAS Settings Modal -->
+  <div id="gasModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Google スプレッドシート連携（GAS）</h3>
+        <button id="closeGasModalBtn" type="button" class="close-x">&times;</button>
+      </div>
+      <form id="gasForm" class="form-stack">
+        <p style="font-size:12px; color:#64748b; margin:0;">
+          Google Apps Script をデプロイして発行されたウェブアプリURLを貼り付けると、記録が自動的にスプレッドシートへ保存・同期されます。
+        </p>
+        <div>
+          <label for="gasUrlInput" class="label">GAS ウェブアプリURL</label>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="input" />
+        </div>
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding-top:4px;">
+          <button id="syncNowBtn" type="button" class="btn">今すぐシートから読込</button>
+          <div style="display:flex; gap:8px;">
+            <button id="cancelGasBtn" type="button" class="btn">閉じる</button>
+            <button type="submit" class="btn btn-primary">接続を保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Goal Modal -->
+  <div id="goalModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">睡眠目標の設定</h3>
+        <button id="closeGoalModalBtn" type="button" class="close-x">&times;</button>
+      </div>
+      <form id="goalForm" class="form-stack">
+        <div class="form-row-2">
+          <div>
+            <label for="goalBedtime" class="label">目標就寝時刻</label>
+            <input id="goalBedtime" type="time" required class="input" />
+          </div>
+          <div>
+            <label for="goalWakeTime" class="label">目標起床時刻</label>
+            <input id="goalWakeTime" type="time" required class="input" />
+          </div>
+        </div>
+        <p class="hint">目標睡眠時間：<strong id="goalDurationPreview" style="color:#4f46e5;">7時間00分</strong></p>
+        <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:6px;">
+          <button id="cancelGoalBtn" type="button" class="btn">キャンセル</button>
+          <button type="submit" class="btn btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Backup Modal -->
+  <div id="backupModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">データ保存・復元（JSON）</h3>
+        <button id="closeBackupModalBtn" type="button" class="close-x">&times;</button>
+      </div>
+      <p style="font-size:12px; color:#64748b; margin:0 0 10px;">端末内のキャッシュをJSON形式で書き出したり、別のJSONを読み込んだりできます。</p>
+      <textarea id="jsonArea" rows="6" class="textarea"></textarea>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:14px;">
+        <div style="display:flex; gap:8px;">
+          <button id="copyJsonBtn" type="button" class="btn">コピー</button>
+          <button id="downloadJsonBtn" type="button" class="btn">ファイル保存</button>
+        </div>
+        <button id="importJsonBtn" type="button" class="btn btn-primary">このJSONを読み込む</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop">
+    <div class="modal" style="max-width:380px;">
+      <h3 id="confirmTitle" class="modal-title">削除の確認</h3>
+      <p id="confirmMessage" style="margin:10px 0 0; font-size:14px; color:#475569;">本当に削除しますか？</p>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:20px;">
+        <button id="confirmCancelBtn" type="button" class="btn">キャンセル</button>
+        <button id="confirmOkBtn" type="button" class="btn btn-danger-solid">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // GAS URLをコード内に直接埋め込みたい場合はここに設定してください
+      const DEFAULT_GAS_URL = '';
+
+      const STORAGE_KEY = 'sleep_tracker_data_v1';
+      const GOAL_STORAGE_KEY = 'sleep_tracker_goal_v1';
+      const GAS_URL_KEY = 'sleep_tracker_gas_url_v1';
+
+      let records = {};
+      let goal = { bedtime: '23:30', wakeTime: '06:30' };
+      let gasUrl = DEFAULT_GAS_URL;
+      let selectedSleepiness = null;
+      let chartRange = 7;
+      let pendingConfirmAction = null;
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) records = JSON.parse(raw) || {};
+        } catch (e) { records = {}; }
+        try {
+          const rawGoal = localStorage.getItem(GOAL_STORAGE_KEY);
+          if (rawGoal) {
+            const parsed = JSON.parse(rawGoal);
+            if (parsed && parsed.bedtime && parsed.wakeTime) goal = parsed;
+          }
+        } catch (e) { goal = { bedtime: '23:30', wakeTime: '06:30' }; }
+        try {
+          const savedUrl = localStorage.getItem(GAS_URL_KEY);
+          if (savedUrl) gasUrl = savedUrl;
+        } catch (e) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+          localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify(goal));
+          if (gasUrl) localStorage.setItem(GAS_URL_KEY, gasUrl);
+          else localStorage.removeItem(GAS_URL_KEY);
+        } catch (e) {}
+      }
+
+      function setSyncStatus(state, label) {
+        const el = document.getElementById('syncStatusBtn');
+        el.className = 'sync-badge' + (state ? ' ' + state : '');
+        el.textContent = label;
+      }
+
+      function syncFromGas(quiet) {
+        if (!gasUrl) {
+          setSyncStatus('', 'ローカルのみ');
+          return Promise.resolve();
+        }
+        setSyncStatus('syncing', '同期中...');
+        const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
+        return fetch(gasUrl + sep + 'action=list', { method: 'GET' })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (data && data.ok) {
+              if (data.records) records = data.records;
+              if (data.goal && data.goal.bedtime && data.goal.wakeTime) goal = data.goal;
+              saveState();
+              updateMorningPreview();
+              syncEveningFormForDate(document.getElementById('eveningDate').value);
+              renderAll();
+              setSyncStatus('synced', 'シート同期済み ✓');
+              if (!quiet) showToast('スプレッドシートから最新データを読み込みました');
+            } else {
+              setSyncStatus('error', '同期エラー');
+              if (!quiet) showToast('スプレッドシート同期に失敗しました');
+            }
+          })
+          .catch(function () {
+            setSyncStatus('error', 'オフライン/同期エラー');
+            if (!quiet) showToast('GASに接続できませんでした（ローカルには保存されています）');
+          });
+      }
+
+      function pushToGas(payload) {
+        if (!gasUrl) {
+          setSyncStatus('', 'ローカルのみ');
+          return;
+        }
+        setSyncStatus('syncing', 'シートへ保存中...');
+        fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (data && data.ok) {
+              setSyncStatus('synced', 'シート同期済み ✓');
+            } else {
+              setSyncStatus('error', '保存エラー');
+            }
+          })
+          .catch(function () {
+            setSyncStatus('error', '同期エラー（再試行可）');
+          });
+      }
+
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+
+      function parseMinutes(timeStr) {
+        if (!timeStr || timeStr.indexOf(':') === -1) return null;
+        const parts = timeStr.split(':');
+        const h = Number(parts[0]);
+        const m = Number(parts[1]);
+        if (Number.isNaN(h) || Number.isNaN(m)) return null;
+        return h * 60 + m;
+      }
+
+      function calcSleepMinutes(bedtime, wakeTime) {
+        const b = parseMinutes(bedtime);
+        const w = parseMinutes(wakeTime);
+        if (b === null || w === null) return null;
+        let diff = w - b;
+        if (diff <= 0) diff += 24 * 60;
+        return diff;
+      }
+
+      function formatMinutes(mins) {
+        if (mins === null || mins === undefined || Number.isNaN(mins)) return '--';
+        const h = Math.floor(mins / 60);
+        const m = Math.round(mins % 60);
+        return h + '時間' + String(m).padStart(2, '0') + '分';
+      }
+
+      function formatDateJP(iso) {
+        const parts = iso.split('-').map(Number);
+        const date = new Date(parts[0], parts[1] - 1, parts[2]);
+        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+        return parts[1] + '/' + parts[2] + ' (' + weekdays[date.getDay()] + ')';
+      }
+
+      function isBedtimeOnGoal(bedtime, goalBedtime) {
+        const b = parseMinutes(bedtime);
+        const g = parseMinutes(goalBedtime);
+        if (b === null || g === null) return false;
+        const norm = function (t) { return t >= 18 * 60 ? t - 18 * 60 : t + 6 * 60; };
+        return norm(b) <= norm(g);
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastMessage').textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
+      }
+
+      function updateMorningPreview() {
+        const bed = document.getElementById('bedtimeInput').value;
+        const wake = document.getElementById('wakeTimeInput').value;
+        const mins = calcSleepMinutes(bed, wake);
+        const goalMins = calcSleepMinutes(goal.bedtime, goal.wakeTime);
+        document.getElementById('morningPreviewDuration').textContent = formatMinutes(mins);
+
+        const hint = document.getElementById('morningStatusHint');
+        if (mins !== null && goalMins !== null) {
+          const diff = mins - goalMins;
+          if (diff >= 0) {
+            hint.textContent = '目標達成 (+' + diff + '分)';
+            hint.className = 'hint hint-ok';
+          } else {
+            hint.textContent = '目標より ' + Math.abs(diff) + '分 短い';
+            hint.className = 'hint hint-warn';
+          }
+        }
+      }
+
+      function setSleepinessSelection(level) {
+        selectedSleepiness = level;
+        const btns = document.querySelectorAll('.sleepiness-option');
+        for (let i = 0; i < btns.length; i++) {
+          const btn = btns[i];
+          btn.classList.remove('sel-none', 'sel-mild', 'sel-strong');
+          if (btn.getAttribute('data-level') === level) btn.classList.add('sel-' + level);
+        }
+      }
+
+      function syncEveningFormForDate(dateStr) {
+        const rec = records[dateStr];
+        const badge = document.getElementById('eveningRecordBadge');
+        if (rec && rec.sleepiness) {
+          setSleepinessSelection(rec.sleepiness);
+          document.getElementById('memoInput').value = rec.memo || '';
+          badge.textContent = '記録済み';
+          badge.className = 'pill pill-emerald';
+        } else {
+          setSleepinessSelection(null);
+          document.getElementById('memoInput').value = (rec && rec.memo) ? rec.memo : '';
+          badge.textContent = (rec && rec.bedtime) ? '朝のみ記録済み' : '未記録';
+          badge.className = 'pill pill-slate';
+        }
+      }
+
+      function loadDateIntoForms(dateStr) {
+        document.getElementById('morningDate').value = dateStr;
+        document.getElementById('eveningDate').value = dateStr;
+        const rec = records[dateStr];
+        if (rec) {
+          if (rec.bedtime) document.getElementById('bedtimeInput').value = rec.bedtime;
+          if (rec.wakeTime) document.getElementById('wakeTimeInput').value = rec.wakeTime;
+        }
+        updateMorningPreview();
+        syncEveningFormForDate(dateStr);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderHeaderGoal() {
+        const gMins = calcSleepMinutes(goal.bedtime, goal.wakeTime);
+        document.getElementById('headerGoalText').textContent =
+          goal.bedtime + ' 就寝 〜 ' + goal.wakeTime + ' 起床（' + formatMinutes(gMins) + '）';
+      }
+
+      function renderKPIs() {
+        const entries = Object.values(records);
+        const sleepEntries = entries.filter(function (r) { return r.bedtime && r.wakeTime; });
+        const goalMins = calcSleepMinutes(goal.bedtime, goal.wakeTime) || 420;
+
+        document.getElementById('kpiTotalDays').textContent = entries.length + '日';
+
+        if (sleepEntries.length === 0) {
+          document.getElementById('kpiAvgSleep').textContent = '--';
+          document.getElementById('kpiAvgDiff').textContent = '記録を追加すると計算されます';
+          document.getElementById('kpiGoalRate').textContent = '--';
+          document.getElementById('kpiGoalCount').textContent = '目標以上の睡眠がとれた割合';
+          document.getElementById('kpiBedtimeRate').textContent = '目標就寝時刻以内の割合: --';
+        } else {
+          const durations = sleepEntries
+            .map(function (r) { return calcSleepMinutes(r.bedtime, r.wakeTime); })
+            .filter(function (d) { return d !== null; });
+          const avg = durations.reduce(function (a, b) { return a + b; }, 0) / durations.length;
+          const diff = Math.round(avg - goalMins);
+          document.getElementById('kpiAvgSleep').textContent = formatMinutes(avg);
+          document.getElementById('kpiAvgDiff').textContent = diff >= 0 ? '目標より +' + diff + '分' : '目標より ' + diff + '分';
+
+          const goalMet = durations.filter(function (d) { return d >= goalMins; }).length;
+          const rate = Math.round((goalMet / durations.length) * 100);
+          document.getElementById('kpiGoalRate').textContent = rate + '%';
+          document.getElementById('kpiGoalCount').textContent = goalMet + ' / ' + durations.length + '日 達成';
+
+          const bedtimeMet = sleepEntries.filter(function (r) { return isBedtimeOnGoal(r.bedtime, goal.bedtime); }).length;
+          const bRate = Math.round((bedtimeMet / sleepEntries.length) * 100);
+          document.getElementById('kpiBedtimeRate').textContent = '目標就寝以内: ' + bRate + '% (' + bedtimeMet + '日)';
+        }
+
+        const sleepinessEntries = entries.filter(function (r) { return r.sleepiness; });
+        if (sleepinessEntries.length === 0) {
+          document.getElementById('kpiAlertRate').textContent = '--';
+          document.getElementById('kpiAlertCount').textContent = '「眠気なし」と記録した割合';
+        } else {
+          const noSleepiness = sleepinessEntries.filter(function (r) { return r.sleepiness === 'none'; }).length;
+          const sRate = Math.round((noSleepiness / sleepinessEntries.length) * 100);
+          document.getElementById('kpiAlertRate').textContent = sRate + '%';
+          document.getElementById('kpiAlertCount').textContent = noSleepiness + ' / ' + sleepinessEntries.length + '日 眠気なし';
+        }
+      }
+
+      function renderChart() {
+        const svg = document.getElementById('sleepSvgChart');
+        const container = document.getElementById('chartContainer');
+        const tooltip = document.getElementById('chartTooltip');
+        const width = Math.max(container.clientWidth || 640, 300);
+        const height = 260;
+        const padL = 40, padR = 16, padT = 16, padB = 34;
+        const plotW = width - padL - padR;
+        const plotH = height - padT - padB;
+
+        const sortedDates = Object.keys(records).sort();
+        const targetDates = sortedDates.slice(-chartRange);
+        const goalHours = (calcSleepMinutes(goal.bedtime, goal.wakeTime) || 420) / 60;
+        const maxHours = Math.max(10, Math.ceil(goalHours + 1));
+
+        svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+
+        let html = '';
+        for (let h = 0; h <= maxHours; h += 2) {
+          const y = padT + plotH - (h / maxHours) * plotH;
+          html += '<line x1="' + padL + '" y1="' + y + '" x2="' + (width - padR) + '" y2="' + y + '" stroke="#f1f5f9" stroke-width="1" />';
+          html += '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#94a3b8">' + h + 'h</text>';
+        }
+
+        const goalY = padT + plotH - (goalHours / maxHours) * plotH;
+        html += '<line x1="' + padL + '" y1="' + goalY + '" x2="' + (width - padR) + '" y2="' + goalY + '" stroke="#4f46e5" stroke-width="2" stroke-dasharray="6 4" />';
+
+        if (targetDates.length === 0) {
+          html += '<text x="' + (width / 2) + '" y="' + (padT + plotH / 2) + '" text-anchor="middle" font-size="13" fill="#94a3b8">記録を追加するとここにグラフが表示されます</text>';
+          svg.innerHTML = html;
+          return;
+        }
+
+        const step = plotW / targetDates.length;
+        const barW = Math.min(36, Math.max(10, step * 0.56));
+        const colorMap = { none: '#10b981', mild: '#fbbf24', strong: '#f43f5e' };
+        const labelMap = { none: '眠気なし', mild: '少しあり', strong: '強い眠気' };
+
+        for (let i = 0; i < targetDates.length; i++) {
+          const d = targetDates[i];
+          const r = records[d];
+          const mins = calcSleepMinutes(r.bedtime, r.wakeTime);
+          const hours = mins !== null ? mins / 60 : 0;
+          const barH = Math.max(0, (Math.min(hours, maxHours) / maxHours) * plotH);
+          const x = padL + step * i + (step - barW) / 2;
+          const y = padT + plotH - barH;
+          const fill = colorMap[r.sleepiness] || '#cbd5e1';
+          const tipText = formatDateJP(d) + '：' + (mins !== null ? formatMinutes(mins) : '時間未記録') + (r.sleepiness ? ' / ' + labelMap[r.sleepiness] : '');
+
+          html += '<rect class="chart-bar" data-tip="' + tipText.replace(/"/g, '&quot;') + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="5" fill="' + fill + '" style="cursor:pointer; transition: opacity 0.15s;" />';
+
+          if (targetDates.length <= 14 || i % 2 === 0) {
+            const labelX = padL + step * i + step / 2;
+            const shortDate = d.slice(5).replace('-', '/');
+            html += '<text x="' + labelX + '" y="' + (height - 10) + '" text-anchor="middle" font-size="11" fill="#64748b">' + shortDate + '</text>';
+          }
+        }
+
+        svg.innerHTML = html;
+
+        const bars = svg.querySelectorAll('.chart-bar');
+        for (let i = 0; i < bars.length; i++) {
+          bars[i].addEventListener('mouseenter', function (e) {
+            e.target.style.opacity = '0.82';
+            tooltip.textContent = e.target.getAttribute('data-tip');
+            tooltip.style.display = 'block';
+          });
+          bars[i].addEventListener('mousemove', function (e) {
+            const rect = container.getBoundingClientRect();
+            const left = Math.min(rect.width - 180, Math.max(8, e.clientX - rect.left + 10));
+            const top = Math.max(8, e.clientY - rect.top - 36);
+            tooltip.style.left = left + 'px';
+            tooltip.style.top = top + 'px';
+          });
+          bars[i].addEventListener('mouseleave', function (e) {
+            e.target.style.opacity = '1';
+            tooltip.style.display = 'none';
+          });
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function renderHistoryTable() {
+        const filter = document.getElementById('filterSleepiness').value;
+        const dates = Object.keys(records).sort(function (a, b) { return b.localeCompare(a); });
+        const filtered = dates.filter(function (d) {
+          const r = records[d];
+          if (filter === 'all') return true;
+          if (filter === 'unrecorded') return !r.sleepiness;
+          return r.sleepiness === filter;
+        });
+
+        const emptyState = document.getElementById('emptyState');
+        const wrapper = document.getElementById('historyTableWrapper');
+        const tbody = document.getElementById('historyTableBody');
+
+        if (filtered.length === 0) {
+          emptyState.classList.remove('hidden');
+          wrapper.classList.add('hidden');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        wrapper.classList.remove('hidden');
+
+        const goalMins = calcSleepMinutes(goal.bedtime, goal.wakeTime) || 420;
+        const badgeMap = {
+          none: '<span class="pill pill-emerald">☀️ なし</span>',
+          mild: '<span class="pill pill-amber">🌤️ 少しあり</span>',
+          strong: '<span class="pill pill-rose">😴 強い眠気</span>'
+        };
+
+        tbody.innerHTML = filtered.map(function (d) {
+          const r = records[d];
+          const mins = calcSleepMinutes(r.bedtime, r.wakeTime);
+          const metGoal = mins !== null && mins >= goalMins;
+          const sleepText = mins !== null
+            ? '<strong style="color:' + (metGoal ? '#047857' : '#0f172a') + ';">' + formatMinutes(mins) + '</strong>'
+            : '<span style="color:#94a3b8;">--</span>';
+
+          return '<tr>' +
+            '<td style="white-space:nowrap;"><button type="button" class="link-btn" data-edit-date="' + d + '">' + formatDateJP(d) + '</button></td>' +
+            '<td style="white-space:nowrap; color:#475569;">' + (r.bedtime || '--:--') + ' → ' + (r.wakeTime || '--:--') + '</td>' +
+            '<td style="white-space:nowrap;">' + sleepText + '</td>' +
+            '<td style="white-space:nowrap;">' + (r.sleepiness ? badgeMap[r.sleepiness] : '<span style="font-size:12px; color:#94a3b8;">未記録</span>') + '</td>' +
+            '<td style="font-size:12px; color:#475569; max-width:220px;">' + (r.memo ? escapeHtml(r.memo) : '-') + '</td>' +
+            '<td style="white-space:nowrap; text-align:right;">' +
+              '<button type="button" class="link-btn" style="font-size:12px;" data-edit-date="' + d + '">編集</button>' +
+              '<button type="button" class="del-btn" data-delete-date="' + d + '">削除</button>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+      }
+
+      function renderAll() {
+        renderHeaderGoal();
+        renderKPIs();
+        renderChart();
+        renderHistoryTable();
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        pendingConfirmAction = onConfirm;
+        document.getElementById('confirmModal').classList.add('open');
+      }
+
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.remove('open');
+        pendingConfirmAction = null;
+      }
+
+      function updateGoalPreview() {
+        const b = document.getElementById('goalBedtime').value;
+        const w = document.getElementById('goalWakeTime').value;
+        document.getElementById('goalDurationPreview').textContent = formatMinutes(calcSleepMinutes(b, w));
+      }
+
+      function openGasModal() {
+        document.getElementById('gasUrlInput').value = gasUrl;
+        document.getElementById('gasModal').classList.add('open');
+      }
+
+      function bindEvents() {
+        document.getElementById('bedtimeInput').addEventListener('input', updateMorningPreview);
+        document.getElementById('wakeTimeInput').addEventListener('input', updateMorningPreview);
+        document.getElementById('eveningDate').addEventListener('change', function (e) { syncEveningFormForDate(e.target.value); });
+
+        const sleepBtns = document.querySelectorAll('.sleepiness-option');
+        for (let i = 0; i < sleepBtns.length; i++) {
+          sleepBtns[i].addEventListener('click', function () { setSleepinessSelection(this.getAttribute('data-level')); });
+        }
+
+        document.getElementById('morningForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const date = document.getElementById('morningDate').value;
+          const bedtime = document.getElementById('bedtimeInput').value;
+          const wakeTime = document.getElementById('wakeTimeInput').value;
+          if (!date || !bedtime || !wakeTime) return;
+
+          const prev = records[date] || {};
+          const updated = {
+            date: date,
+            bedtime: bedtime,
+            wakeTime: wakeTime,
+            sleepiness: prev.sleepiness || null,
+            memo: prev.memo || ''
+          };
+          records[date] = updated;
+          saveState();
+          syncEveningFormForDate(document.getElementById('eveningDate').value);
+          renderAll();
+          pushToGas({ action: 'saveRecord', record: updated });
+          showToast(formatDateJP(date) + ' の睡眠時間を保存しました');
+        });
+
+        document.getElementById('eveningForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const date = document.getElementById('eveningDate').value;
+          const memo = document.getElementById('memoInput').value.trim();
+          if (!date) return;
+          if (!selectedSleepiness) {
+            showToast('日中の眠気（なし / 少しあり / 強い眠気）を選択してください');
+            return;
+          }
+
+          const prev = records[date] || {};
+          const updated = {
+            date: date,
+            bedtime: prev.bedtime || '',
+            wakeTime: prev.wakeTime || '',
+            sleepiness: selectedSleepiness,
+            memo: memo
+          };
+          records[date] = updated;
+          saveState();
+          syncEveningFormForDate(date);
+          renderAll();
+          pushToGas({ action: 'saveRecord', record: updated });
+          showToast(formatDateJP(date) + ' の眠気を保存しました');
+        });
+
+        const rangeBtns = document.querySelectorAll('.range-btn');
+        for (let i = 0; i < rangeBtns.length; i++) {
+          rangeBtns[i].addEventListener('click', function () {
+            chartRange = Number(this.getAttribute('data-range'));
+            for (let j = 0; j < rangeBtns.length; j++) rangeBtns[j].classList.remove('active');
+            this.classList.add('active');
+            renderChart();
+          });
+        }
+
+        document.getElementById('filterSleepiness').addEventListener('change', renderHistoryTable);
+
+        document.getElementById('historyTableBody').addEventListener('click', function (e) {
+          const editDate = e.target.getAttribute('data-edit-date');
+          const deleteDate = e.target.getAttribute('data-delete-date');
+          if (editDate) {
+            loadDateIntoForms(editDate);
+          } else if (deleteDate) {
+            openConfirm('記録の削除', formatDateJP(deleteDate) + ' の記録を削除しますか？', function () {
+              delete records[deleteDate];
+              saveState();
+              renderAll();
+              syncEveningFormForDate(document.getElementById('eveningDate').value);
+              pushToGas({ action: 'deleteRecord', date: deleteDate });
+              showToast('記録を削除しました');
+            });
+          }
+        });
+
+        document.getElementById('clearAllBtn').addEventListener('click', function () {
+          if (Object.keys(records).length === 0) return;
+          openConfirm('全記録の削除', 'すべての睡眠記録を削除しますか？この操作は取り消せません。', function () {
+            records = {};
+            saveState();
+            renderAll();
+            syncEveningFormForDate(document.getElementById('eveningDate').value);
+            pushToGas({ action: 'clearAll' });
+            showToast('すべての記録を削除しました');
+          });
+        });
+
+        document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+        document.getElementById('confirmOkBtn').addEventListener('click', function () {
+          if (pendingConfirmAction) pendingConfirmAction();
+          closeConfirm();
+        });
+
+        document.getElementById('openGasModalBtn').addEventListener('click', openGasModal);
+        document.getElementById('syncStatusBtn').addEventListener('click', openGasModal);
+        document.getElementById('closeGasModalBtn').addEventListener('click', function () {
+          document.getElementById('gasModal').classList.remove('open');
+        });
+        document.getElementById('cancelGasBtn').addEventListener('click', function () {
+          document.getElementById('gasModal').classList.remove('open');
+        });
+        document.getElementById('gasForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          gasUrl = document.getElementById('gasUrlInput').value.trim();
+          saveState();
+          document.getElementById('gasModal').classList.remove('open');
+          syncFromGas(false);
+        });
+        document.getElementById('syncNowBtn').addEventListener('click', function () {
+          gasUrl = document.getElementById('gasUrlInput').value.trim();
+          saveState();
+          syncFromGas(false);
+        });
+
+        document.getElementById('goalBedtime').addEventListener('input', updateGoalPreview);
+        document.getElementById('goalWakeTime').addEventListener('input', updateGoalPreview);
+        document.getElementById('openGoalModalBtn').addEventListener('click', function () {
+          document.getElementById('goalBedtime').value = goal.bedtime;
+          document.getElementById('goalWakeTime').value = goal.wakeTime;
+          updateGoalPreview();
+          document.getElementById('goalModal').classList.add('open');
+        });
+        document.getElementById('closeGoalModalBtn').addEventListener('click', function () {
+          document.getElementById('goalModal').classList.remove('open');
+        });
+        document.getElementById('cancelGoalBtn').addEventListener('click', function () {
+          document.getElementById('goalModal').classList.remove('open');
+        });
+        document.getElementById('goalForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          goal.bedtime = document.getElementById('goalBedtime').value;
+          goal.wakeTime = document.getElementById('goalWakeTime').value;
+          saveState();
+          updateMorningPreview();
+          renderAll();
+          document.getElementById('goalModal').classList.remove('open');
+          pushToGas({ action: 'saveGoal', goal: goal });
+          showToast('目標時刻を更新しました');
+        });
+
+        document.getElementById('openBackupModalBtn').addEventListener('click', function () {
+          document.getElementById('jsonArea').value = JSON.stringify({ goal: goal, records: records }, null, 2);
+          document.getElementById('backupModal').classList.add('open');
+        });
+        document.getElementById('closeBackupModalBtn').addEventListener('click', function () {
+          document.getElementById('backupModal').classList.remove('open');
+        });
+        document.getElementById('copyJsonBtn').addEventListener('click', function () {
+          const area = document.getElementById('jsonArea');
+          area.select();
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(area.value);
+            else document.execCommand('copy');
+            showToast('JSONをコピーしました');
+          } catch (err) {
+            document.execCommand('copy');
+            showToast('JSONをコピーしました');
+          }
+        });
+        document.getElementById('downloadJsonBtn').addEventListener('click', function () {
+          const blob = new Blob([document.getElementById('jsonArea').value], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'sleep_records_' + getTodayISO() + '.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+        document.getElementById('importJsonBtn').addEventListener('click', function () {
+          try {
+            const parsed = JSON.parse(document.getElementById('jsonArea').value);
+            if (parsed.records && typeof parsed.records === 'object') {
+              records = parsed.records;
+              if (parsed.goal && parsed.goal.bedtime && parsed.goal.wakeTime) goal = parsed.goal;
+            } else if (typeof parsed === 'object') {
+              records = parsed;
+            }
+            saveState();
+            renderAll();
+            syncEveningFormForDate(document.getElementById('eveningDate').value);
+            document.getElementById('backupModal').classList.remove('open');
+            pushToGas({ action: 'importAll', records: records, goal: goal });
+            showToast('JSONを読み込みました');
+          } catch (err) {
+            showToast('JSONの形式が正しくありません');
+          }
+        });
+
+        document.getElementById('exportCsvBtn').addEventListener('click', function () {
+          const dates = Object.keys(records).sort();
+          if (dates.length === 0) {
+            showToast('出力する記録がありません');
+            return;
+          }
+          const sMap = { none: 'なし', mild: '少しあり', strong: '強い眠気' };
+          const rows = [['日付', '就寝時刻', '起床時刻', '睡眠時間(分)', '日中の眠気', 'メモ']];
+          dates.forEach(function (d) {
+            const r = records[d];
+            const mins = calcSleepMinutes(r.bedtime, r.wakeTime);
+            rows.push([
+              d, r.bedtime || '', r.wakeTime || '',
+              mins !== null ? String(mins) : '',
+              sMap[r.sleepiness] || '',
+              '"' + (r.memo || '').replace(/"/g, '""') + '"'
+            ]);
+          });
+          const csv = '\uFEFF' + rows.map(function (row) { return row.join(','); }).join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'sleep_log_' + getTodayISO() + '.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('CSVをダウンロードしました');
+        });
+
+        window.addEventListener('resize', renderChart);
+      }
+
+      function init() {
+        loadState();
+        const today = getTodayISO();
+        document.getElementById('morningDate').value = today;
+        document.getElementById('eveningDate').value = today;
+        bindEvents();
+        updateMorningPreview();
+        syncEveningFormForDate(today);
+        renderAll();
+        if (gasUrl) syncFromGas(true);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
